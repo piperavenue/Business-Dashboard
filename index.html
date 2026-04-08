@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cashflow Acceleration Simulator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --color-background-primary: #ffffff;
+    --color-background-secondary: #f5f5f2;
+    --color-text-primary: #1a1a18;
+    --color-text-secondary: #5f5e5a;
+    --color-border-tertiary: rgba(0,0,0,0.12);
+    --color-border-secondary: rgba(0,0,0,0.22);
+    --border-radius-md: 8px;
+    --border-radius-lg: 12px;
+    --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --color-background-primary: #1e1e1c;
+      --color-background-secondary: #2a2a28;
+      --color-text-primary: #e8e6df;
+      --color-text-secondary: #9a9890;
+      --color-border-tertiary: rgba(255,255,255,0.10);
+      --color-border-secondary: rgba(255,255,255,0.20);
+    }
+  }
+  body {
+    font-family: var(--font-sans);
+    background: var(--color-background-secondary);
+    color: var(--color-text-primary);
+    padding: 2rem 1.5rem;
+    max-width: 960px;
+    margin: 0 auto;
+  }
+  h1 { font-size: 18px; font-weight: 500; margin-bottom: 4px; color: var(--color-text-primary); }
+  .subtitle { font-size: 13px; color: var(--color-text-secondary); margin-bottom: 1.5rem; }
+  input[type=range] {
+    -webkit-appearance: none; appearance: none;
+    width: 100%; height: 4px; border-radius: 2px;
+    background: var(--color-border-secondary); outline: none; cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 18px; height: 18px; border-radius: 50%;
+    background: var(--color-text-primary); cursor: pointer;
+  }
+  button {
+    background: transparent; border: 0.5px solid var(--color-border-secondary);
+    border-radius: var(--border-radius-md); padding: 8px 14px;
+    font-size: 13px; color: var(--color-text-primary); cursor: pointer;
+    font-family: var(--font-sans);
+  }
+  button:hover { background: var(--color-background-secondary); }
+
+  .section-label { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: .06em; color: var(--color-text-secondary); margin: 0 0 10px; }
+
+  .summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; margin-bottom: 1.5rem; }
+  .sum-card { background: var(--color-background-primary); border-radius: var(--border-radius-md); padding: 12px 14px; }
+  .sum-label { font-size: 11px; color: var(--color-text-secondary); margin-bottom: 4px; }
+  .sum-val { font-size: 20px; font-weight: 500; color: var(--color-text-primary); }
+  .sum-delta { font-size: 12px; margin-top: 3px; }
+  .good { color: #3B6D11; }
+  .bad  { color: #A32D2D; }
+  .neutral { color: var(--color-text-secondary); }
+  @media (prefers-color-scheme: dark) {
+    .good { color: #97C459; }
+    .bad  { color: #F09595; }
+  }
+
+  .ccc-bar { display: flex; align-items: stretch; border-radius: var(--border-radius-md); overflow: hidden; margin-bottom: 1.5rem; border: 0.5px solid var(--color-border-tertiary); }
+  .ccc-seg { flex: 1; padding: 10px 12px; text-align: center; }
+  .ccc-seg-label { font-size: 10px; margin-bottom: 2px; font-weight: 500; }
+  .ccc-seg-val   { font-size: 15px; font-weight: 500; }
+  .ccc-seg-sub   { font-size: 10px; margin-top: 1px; }
+  .ccc-seg.pos { background: #E6F1FB; }
+  .ccc-seg.pos .ccc-seg-label,
+  .ccc-seg.pos .ccc-seg-val,
+  .ccc-seg.pos .ccc-seg-sub { color: #0C447C; }
+  .ccc-seg.neg { background: #EAF3DE; }
+  .ccc-seg.neg .ccc-seg-label,
+  .ccc-seg.neg .ccc-seg-val,
+  .ccc-seg.neg .ccc-seg-sub { color: #085041; }
+  .ccc-seg.result { background: #0C447C; }
+  .ccc-seg.result .ccc-seg-label,
+  .ccc-seg.result .ccc-seg-sub { color: #B5D4F4; }
+  .ccc-seg.result .ccc-seg-val { color: #fff; font-size: 17px; }
+  .ccc-op { display: flex; align-items: center; justify-content: center; padding: 0 4px; font-size: 16px; font-weight: 500; color: var(--color-text-secondary); background: var(--color-background-secondary); }
+
+  .levers { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 12px; margin-bottom: 1.5rem; }
+  .lever-card { background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); padding: 14px 16px; }
+  .lever-head { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
+  .lever-title { font-size: 13px; font-weight: 500; color: var(--color-text-primary); }
+  .lever-pill { font-size: 10px; padding: 2px 7px; border-radius: 20px; font-weight: 500; }
+  .pill-cash { background: #E6F1FB; color: #0C447C; }
+  .pill-time { background: #EAF3DE; color: #085041; }
+  .pill-risk { background: #FAEEDA; color: #633806; }
+  .lever-desc { font-size: 11px; color: var(--color-text-secondary); margin-bottom: 10px; line-height: 1.5; }
+
+  .slider-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .slider-row label { font-size: 12px; color: var(--color-text-secondary); width: 140px; flex-shrink: 0; }
+  .slider-row input { flex: 1; }
+  .slider-row .val { font-size: 12px; font-weight: 500; color: var(--color-text-primary); width: 56px; text-align: right; flex-shrink: 0; }
+
+  .impact-line { font-size: 11px; margin-top: 4px; padding: 4px 8px; border-radius: var(--border-radius-md); background: var(--color-background-secondary); color: var(--color-text-secondary); }
+  .impact-pos { background: #EAF3DE; color: #085041; }
+  .impact-neg { background: #FCEBEB; color: #791F1F; }
+  @media (prefers-color-scheme: dark) {
+    .impact-pos { background: #0d2e18; color: #97C459; }
+    .impact-neg { background: #2e0d0d; color: #F09595; }
+  }
+
+  .margin-callout { font-size: 11px; color: #633806; background: #FAEEDA; border-radius: var(--border-radius-md); padding: 6px 9px; margin-top: 6px; line-height: 1.5; }
+  @media (prefers-color-scheme: dark) { .margin-callout { background: #2a1f08; color: #FAC775; } }
+
+  .kpi-row { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; margin-top: 8px; }
+  .kpi-chip { background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 6px 8px; }
+  .kpi-chip-label { font-size: 10px; color: var(--color-text-secondary); }
+  .kpi-chip-val   { font-size: 12px; font-weight: 500; color: var(--color-text-primary); }
+
+  .chart-card { background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); padding: 14px 16px; margin-bottom: 1.5rem; }
+  .reset-row { display: flex; gap: 10px; align-items: center; }
+
+  @media (max-width: 600px) {
+    .summary-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .levers { grid-template-columns: minmax(0,1fr); }
+    .ccc-bar { flex-direction: column; }
+    .ccc-op { padding: 2px 0; }
+  }
+</style>
+</head>
+<body>
+
+<h1>Cashflow acceleration simulator</h1>
+<p class="subtitle">Move the sliders to model the impact of each lever on your cash conversion cycle and cash at bank. Built for trade services businesses.</p>
+
+<div class="summary-grid">
+  <div class="sum-card" style="border-left:3px solid #185FA5;border-radius:0 var(--border-radius-md) var(--border-radius-md) 0">
+    <div class="sum-label">Cash at bank (baseline)</div>
+    <div class="sum-val" id="baselineCash">$80K</div>
+    <div class="sum-delta neutral">Starting position</div>
+  </div>
+  <div class="sum-card" style="border-left:3px solid #1D9E75;border-radius:0 var(--border-radius-md) var(--border-radius-md) 0">
+    <div class="sum-label">Cash at bank (improved)</div>
+    <div class="sum-val" id="improvedCash">$80K</div>
+    <div class="sum-delta neutral" id="cashDelta">No change yet</div>
+  </div>
+  <div class="sum-card">
+    <div class="sum-label">Cash conversion cycle</div>
+    <div class="sum-val" id="cccVal">37 days</div>
+    <div class="sum-delta neutral" id="cccDelta">Baseline</div>
+  </div>
+  <div class="sum-card">
+    <div class="sum-label">Total cash released</div>
+    <div class="sum-val" id="totalRelease">$0</div>
+    <div class="sum-delta neutral" id="releaseNote">Move the sliders</div>
+  </div>
+</div>
+
+<div class="section-label" style="margin-bottom:8px">Cash conversion cycle (CCC = DIO + DSO − DPO)</div>
+<div class="ccc-bar">
+  <div class="ccc-seg pos">
+    <div class="ccc-seg-label">DIO — inventory days</div>
+    <div class="ccc-seg-val" id="dioDisp">18d</div>
+    <div class="ccc-seg-sub">days in WIP / stock</div>
+  </div>
+  <div class="ccc-op">+</div>
+  <div class="ccc-seg pos">
+    <div class="ccc-seg-label">DSO — debtor days</div>
+    <div class="ccc-seg-val" id="dsoDisp">47d</div>
+    <div class="ccc-seg-sub">days to collect</div>
+  </div>
+  <div class="ccc-op">−</div>
+  <div class="ccc-seg neg">
+    <div class="ccc-seg-label">DPO — creditor days</div>
+    <div class="ccc-seg-val" id="dpoDisp">14d</div>
+    <div class="ccc-seg-sub">days to pay suppliers</div>
+  </div>
+  <div class="ccc-op">=</div>
+  <div class="ccc-seg result">
+    <div class="ccc-seg-label">CCC result</div>
+    <div class="ccc-seg-val" id="cccResult">51d</div>
+    <div class="ccc-seg-sub" id="cccResultSub">Days cash is tied up</div>
+  </div>
+</div>
+
+<div class="levers">
+
+  <!-- DSO -->
+  <div class="lever-card">
+    <div class="lever-head"><span class="lever-title">Debtor days (DSO)</span><span class="lever-pill pill-cash">Highest impact</span></div>
+    <div class="lever-desc">How long after invoicing before cash hits your account. Every day reduced frees cash equal to one full day of revenue. Target: 21 days for trade services.</div>
+    <div class="slider-row"><label>Current debtor days</label><input type="range" id="dso" min="15" max="90" step="1" value="47"><span class="val" id="dsoVal">47 days</span></div>
+    <div class="slider-row"><label>Target debtor days</label><input type="range" id="dsoTarget" min="15" max="90" step="1" value="47"><span class="val" id="dsoTargetVal">47 days</span></div>
+    <div class="impact-line" id="dsoImpact">Adjust target to see cash impact</div>
+    <div class="kpi-row">
+      <div class="kpi-chip"><div class="kpi-chip-label">KPI target</div><div class="kpi-chip-val">&lt; 21 days</div></div>
+      <div class="kpi-chip"><div class="kpi-chip-label">Invoice same day</div><div class="kpi-chip-val">completion</div></div>
+      <div class="kpi-chip"><div class="kpi-chip-label">Weekly debtor</div><div class="kpi-chip-val">chase calls</div></div>
+    </div>
+  </div>
+
+  <!-- DIO -->
+  <div class="lever-card">
+    <div class="lever-head"><span class="lever-title">WIP / inventory days (DIO)</span><span class="lever-pill pill-time">Time lever</span></div>
+    <div class="lever-desc">Cash tied up in materials, work-in-progress and jobs not yet invoiced. Order per-job and bill on completion to free this cash fast. Target: under 14 days.</div>
+    <div class="slider-row"><label>Current WIP days</label><input type="range" id="dio" min="3" max="60" step="1" value="18"><span class="val" id="dioVal">18 days</span></div>
+    <div class="slider-row"><label>Target WIP days</label><input type="range" id="dioTarget" min="3" max="60" step="1" value="18"><span class="val" id="dioTargetVal">18 days</span></div>
+    <div class="impact-line" id="dioImpact">Adjust target to see cash impact</div>
+    <div class="kpi-row">
+      <div class="kpi-chip"><div class="kpi-chip-label">KPI target</div><div class="kpi-chip-val">&lt; 14 days</div></div>
+      <div class="kpi-chip"><div class="kpi-chip-label">Order per job</div><div class="kpi-chip-val">just-in-time</div></div>
+      <div class="kpi-chip"><div class="kpi-chip-label">Bill on job</div><div class="kpi-chip-val">completion</div></div>
+    </div>
+  </div>
+
+  <!-- DPO -->
+  <div class="lever-card">
+    <div class="lever-head"><span class="lever-title">Creditor days (DPO)</span><span class="lever-pill pill-risk">Use carefully</span></div>
+    <div class="lever-desc">How long you take to pay suppliers. Use your full terms — don't pay early out of habit. But don't damage key supplier relationships. Sweet spot: 30–45 days.</div>
+    <div class="slider-row"><label>Current creditor days</label><input type="range" id="dpo" min="7" max="60" step="1" value="14"><span class="val" id="dpoVal">14 days</span></div>
+    <div class="slider-row"><label>Target creditor days</label><input type="range" id="dpoTarget" min="7" max="60" step="1" value="14"><span class="val" id="dpoTargetVal">14 days</span></div>
+    <div class="impact-line" id="dpoImpact">Adjust target to see cash impact</div>
+    <div class="kpi-row">
+      <div class="kpi-chip"><div class="kpi-chip-label">KPI target</div><div class="kpi-chip-val">30–45 days</div></div>
+      <div class="kpi-chip"><div class="kpi-chip-label">Negotiate</div><div class="kpi-chip-val">terms upfront</div></div>
+      <div class="kpi-chip"><div class="kpi-chip-label">Protect key</div><div class="kpi-chip-val">suppliers</div></div>
+    </div>
+  </div>
+
+  <!-- DEPOSITS -->
+  <div class="lever-card">
+    <div class="lever-head"><span class="lever-title">Upfront deposits &amp; milestone billing</span><span class="lever-pill pill-cash">Direct injection</span></div>
+    <div class="lever-desc">Requiring deposits means cash arrives before you spend on materials or labour. Even 20–30% is standard in trade services and rarely gets pushback when presented as policy.</div>
+    <div class="slider-row"><label>Avg revenue per job</label><input type="range" id="jobRev" min="500" max="50000" step="500" value="5000"><span class="val" id="jobRevVal">$5K</span></div>
+    <div class="slider-row"><label>Deposit % required</label><input type="range" id="deposit" min="0" max="50" step="5" value="0"><span class="val" id="depositVal">0%</span></div>
+    <div class="slider-row"><label>Jobs per month</label><input type="range" id="jobCount" min="1" max="60" step="1" value="12"><span class="val" id="jobCountVal">12</span></div>
+    <div class="impact-line" id="depositImpact">Set a deposit % to see cash injection</div>
+    <div class="kpi-row">
+      <div class="kpi-chip"><div class="kpi-chip-label">KPI target</div><div class="kpi-chip-val">20–30% std</div></div>
+      <div class="kpi-chip"><div class="kpi-chip-label">Milestone</div><div class="kpi-chip-val">bill schedule</div></div>
+      <div class="kpi-chip"><div class="kpi-chip-label">Collect before</div><div class="kpi-chip-val">materials order</div></div>
+    </div>
+  </div>
+
+  <!-- INVOICE LAG -->
+  <div class="lever-card">
+    <div class="lever-head"><span class="lever-title">Billing speed (invoice lag)</span><span class="lever-pill pill-time">Quick win</span></div>
+    <div class="lever-desc">The gap between finishing a job and sending the invoice. Many businesses lose 5–10 days here for free — it's pure process waste. Target: same day or next day, every time.</div>
+    <div class="slider-row"><label>Current invoice lag</label><input type="range" id="invLag" min="0" max="21" step="1" value="7"><span class="val" id="invLagVal">7 days</span></div>
+    <div class="slider-row"><label>Target invoice lag</label><input type="range" id="invLagTarget" min="0" max="21" step="1" value="7"><span class="val" id="invLagTargetVal">7 days</span></div>
+    <div class="impact-line" id="invLagImpact">Adjust target to see cash impact</div>
+    <div class="kpi-row">
+      <div class="kpi-chip"><div class="kpi-chip-label">KPI target</div><div class="kpi-chip-val">0–1 days</div></div>
+      <div class="kpi-chip"><div class="kpi-chip-label">Auto-invoice</div><div class="kpi-chip-val">on job close</div></div>
+      <div class="kpi-chip"><div class="kpi-chip-label">Field app</div><div class="kpi-chip-val">sign-off</div></div>
+    </div>
+  </div>
+
+  <!-- MARGIN -->
+  <div class="lever-card">
+    <div class="lever-head"><span class="lever-title">Materials margin &amp; revenue scale</span><span class="lever-pill pill-cash">Profit lever</span></div>
+    <div class="lever-desc">Margin (gross profit as % of sell price) is more accurate than markup. At 30% margin you keep $0.30 of every $1 billed. At 30% markup on cost you only keep $0.23 — a significant difference that compounds across every job. Set your current margin, then model a 5% increase.</div>
+    <div class="slider-row"><label>Monthly revenue</label><input type="range" id="monthRev" min="20000" max="500000" step="5000" value="80000"><span class="val" id="monthRevVal">$80K</span></div>
+    <div class="slider-row"><label>Current materials margin</label><input type="range" id="margin" min="10" max="60" step="1" value="30"><span class="val" id="marginVal">30%</span></div>
+    <div class="slider-row"><label>Target materials margin</label><input type="range" id="marginTarget" min="10" max="60" step="1" value="30"><span class="val" id="marginTargetVal">30%</span></div>
+    <div class="impact-line" id="marginImpact">Adjust target margin to see monthly profit impact</div>
+    <div class="margin-callout" id="marginCallout">Set your current margin above — a 5% increase is realistic and worth modelling.</div>
+    <div class="kpi-row">
+      <div class="kpi-chip"><div class="kpi-chip-label">Daily revenue</div><div class="kpi-chip-val" id="dailyRevChip">$2.7K</div></div>
+      <div class="kpi-chip"><div class="kpi-chip-label">1-day DSO value</div><div class="kpi-chip-val" id="oneDayChip">$2.7K</div></div>
+      <div class="kpi-chip"><div class="kpi-chip-label">Cash in cycle</div><div class="kpi-chip-val" id="cccCashChip">—</div></div>
+    </div>
+  </div>
+
+</div>
+
+<div class="chart-card">
+  <div class="section-label" style="margin-bottom:12px">Cash impact by lever — improvement vs baseline</div>
+  <div style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:10px;font-size:11px;color:var(--color-text-secondary)">
+    <span style="display:flex;align-items:center;gap:4px"><span style="width:9px;height:9px;border-radius:2px;background:#1D9E75;display:inline-block"></span>Cash released</span>
+    <span style="display:flex;align-items:center;gap:4px"><span style="width:9px;height:9px;border-radius:2px;background:#E24B4A;display:inline-block"></span>Cash consumed</span>
+    <span style="display:flex;align-items:center;gap:4px"><span style="width:9px;height:9px;border-radius:2px;background:#185FA5;display:inline-block"></span>Net position</span>
+  </div>
+  <div style="position:relative;height:220px">
+    <canvas id="waterfallChart" role="img" aria-label="Bar chart showing cash impact of DSO, DIO, DPO, deposits, invoice lag, margin improvement and net total">Cash impact by lever.</canvas>
+  </div>
+</div>
+
+<div class="reset-row">
+  <button onclick="resetAll()">Reset to baseline</button>
+</div>
+
+<script>
+  var BASE_CASH = 80000;
+
+  function g(id) { return document.getElementById(id); }
+  function val(id) { return parseFloat(g(id).value); }
+
+  function fmtAbs(n) {
+    var a = Math.abs(n);
+    if (a >= 1000000) return '$' + (a / 1000000).toFixed(1) + 'M';
+    if (a >= 1000)    return '$' + Math.round(a / 1000) + 'K';
+    return '$' + Math.round(a);
+  }
+  function fmtSigned(n) {
+    return (n >= 0 ? '+' : '-') + fmtAbs(Math.abs(n));
+  }
+  function fmtDays(n) { return Math.round(n) + ' days'; }
+
+  function setImpact(elId, cash, posLabel, negLabel) {
+    var el = g(elId);
+    if (Math.abs(cash) < 100) {
+      el.className = 'impact-line';
+      el.textContent = 'No change from baseline';
+    } else if (cash > 0) {
+      el.className = 'impact-line impact-pos';
+      el.textContent = posLabel + ' ' + fmtAbs(cash) + ' released';
+    } else {
+      el.className = 'impact-line impact-neg';
+      el.textContent = negLabel + ' ' + fmtAbs(Math.abs(cash)) + ' consumed';
+    }
+  }
+
+  var waterfallChart = new Chart(g('waterfallChart'), {
+    type: 'bar',
+    data: {
+      labels: ['DSO', 'DIO', 'DPO', 'Deposits', 'Invoice lag', 'Margin', 'Net total'],
+      datasets: [{
+        label: 'Cash impact',
+        data: [0, 0, 0, 0, 0, 0, 0],
+        backgroundColor: ['#1D9E75','#1D9E75','#1D9E75','#1D9E75','#1D9E75','#1D9E75','#185FA5'],
+        borderRadius: 4,
+        borderSkipped: false
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: function(c) { return fmtSigned(c.raw); } } }
+      },
+      scales: {
+        x: {
+          ticks: { color: '#888780', font: { size: 11 }, autoSkip: false, maxRotation: 0 },
+          grid: { display: false }
+        },
+        y: {
+          ticks: { color: '#888780', font: { size: 11 }, callback: function(v) { return fmtAbs(v); } },
+          grid: { color: 'rgba(0,0,0,0.05)' }
+        }
+      }
+    }
+  });
+
+  function update() {
+    var monthRev  = val('monthRev');
+    var dailyRev  = monthRev / 30;
+    var dso       = val('dso'),    dsoT  = val('dsoTarget');
+    var dio       = val('dio'),    dioT  = val('dioTarget');
+    var dpo       = val('dpo'),    dpoT  = val('dpoTarget');
+    var invLag    = val('invLag'), lagT  = val('invLagTarget');
+    var deposit   = val('deposit') / 100;
+    var jobRev    = val('jobRev'), jobs  = val('jobCount');
+    var margin    = val('margin'), marginT = val('marginTarget');
+
+    g('dsoVal').textContent        = fmtDays(dso);
+    g('dsoTargetVal').textContent  = fmtDays(dsoT);
+    g('dioVal').textContent        = fmtDays(dio);
+    g('dioTargetVal').textContent  = fmtDays(dioT);
+    g('dpoVal').textContent        = fmtDays(dpo);
+    g('dpoTargetVal').textContent  = fmtDays(dpoT);
+    g('invLagVal').textContent     = fmtDays(invLag);
+    g('invLagTargetVal').textContent = fmtDays(lagT);
+    g('depositVal').textContent    = Math.round(deposit * 100) + '%';
+    g('jobRevVal').textContent     = fmtAbs(jobRev);
+    g('jobCountVal').textContent   = Math.round(jobs);
+    g('monthRevVal').textContent   = fmtAbs(monthRev);
+    g('marginVal').textContent     = Math.round(margin) + '%';
+    g('marginTargetVal').textContent = Math.round(marginT) + '%';
+
+    var cccBase = dio  + dso  - dpo  + invLag;
+    var cccNew  = dioT + dsoT - dpoT + lagT;
+
+    g('dioDisp').textContent    = fmtDays(dioT);
+    g('dsoDisp').textContent    = fmtDays(dsoT);
+    g('dpoDisp').textContent    = fmtDays(dpoT);
+    g('cccResult').textContent  = fmtDays(cccNew);
+    g('cccResultSub').textContent = cccNew < 25 ? 'Excellent position' : cccNew < 40 ? 'Good — keep improving' : 'Cash still tied up';
+
+    var dsoCash    = (dso    - dsoT)  * dailyRev;
+    var dioCash    = (dio    - dioT)  * dailyRev;
+    var dpoCash    = (dpoT   - dpo)   * dailyRev;
+    var lagCash    = (invLag - lagT)  * dailyRev;
+    var depCash    = deposit * jobRev * jobs;
+    var matRev     = monthRev * 0.4;
+    var marginCash = (marginT - margin) / 100 * matRev;
+    var total      = dsoCash + dioCash + dpoCash + lagCash + depCash + marginCash;
+
+    setImpact('dsoImpact',    dsoCash,    'Collecting faster —',       'Slower collection —');
+    setImpact('dioImpact',    dioCash,    'Less WIP tied up —',        'More WIP tied up —');
+    setImpact('dpoImpact',    dpoCash,    'Longer payment terms —',    'Paying suppliers faster —');
+    setImpact('invLagImpact', lagCash,    'Faster invoicing —',        'Slower invoicing —');
+
+    var depEl = g('depositImpact');
+    if (depCash > 0) {
+      depEl.className = 'impact-line impact-pos';
+      depEl.textContent = Math.round(deposit * 100) + '% deposit on ' + Math.round(jobs) + ' jobs — ' + fmtAbs(depCash) + ' upfront cash/month';
+    } else {
+      depEl.className = 'impact-line';
+      depEl.textContent = 'Set a deposit % to see cash injection';
+    }
+
+    var mEl = g('marginImpact');
+    if (Math.abs(marginCash) < 10) {
+      mEl.className = 'impact-line';
+      mEl.textContent = 'Adjust target margin to see monthly profit impact';
+    } else if (marginCash > 0) {
+      mEl.className = 'impact-line impact-pos';
+      mEl.textContent = 'Margin improvement — ' + fmtAbs(marginCash) + ' extra profit/month (' + fmtAbs(marginCash * 12) + '/yr)';
+    } else {
+      mEl.className = 'impact-line impact-neg';
+      mEl.textContent = 'Margin reduction — ' + fmtAbs(Math.abs(marginCash)) + ' less profit/month';
+    }
+
+    var callout = g('marginCallout');
+    var suggest5cash = (margin + 5 <= 60) ? (5 / 100 * matRev) : null;
+    if (Math.abs(marginT - margin) < 1) {
+      if (suggest5cash !== null) {
+        callout.textContent = 'Tip: a 5% margin increase on materials would add ' + fmtAbs(suggest5cash) + '/month (' + fmtAbs(suggest5cash * 12) + '/yr). Use the target slider above to model it.';
+      } else {
+        callout.textContent = 'Margin is more accurate than markup: at 30% margin you keep $0.30 per $1 billed. At 30% markup on cost you only keep $0.23 — that gap compounds across every job all year.';
+      }
+    } else if (marginT > margin) {
+      var diff = marginT - margin;
+      callout.textContent = '+' + Math.round(diff) + '% margin increase — equivalent to ' + fmtAbs(marginCash) + ' more profit per month with zero additional jobs.';
+    } else {
+      callout.textContent = 'Reducing margin erodes profit faster than any cycle improvement can recover. Review your pricing before cutting.';
+    }
+
+    g('dailyRevChip').textContent = fmtAbs(dailyRev);
+    g('oneDayChip').textContent   = fmtAbs(dailyRev);
+    g('cccCashChip').textContent  = fmtAbs(cccNew * dailyRev);
+
+    var improvedCash = BASE_CASH + total;
+    g('baselineCash').textContent  = fmtAbs(BASE_CASH);
+    g('improvedCash').textContent  = fmtAbs(Math.max(0, improvedCash));
+
+    var dEl = g('cashDelta');
+    if (Math.abs(total) < 100) {
+      dEl.className = 'sum-delta neutral'; dEl.textContent = 'No change yet';
+    } else if (total > 0) {
+      dEl.className = 'sum-delta good'; dEl.textContent = '+' + fmtAbs(total) + ' improvement';
+    } else {
+      dEl.className = 'sum-delta bad'; dEl.textContent = fmtAbs(Math.abs(total)) + ' worse';
+    }
+
+    var cccDiff = cccBase - cccNew;
+    g('cccVal').textContent = fmtDays(cccNew);
+    var cEl = g('cccDelta');
+    if (Math.abs(cccDiff) < 1) {
+      cEl.className = 'sum-delta neutral'; cEl.textContent = 'Baseline: ' + Math.round(cccBase) + ' days';
+    } else if (cccDiff > 0) {
+      cEl.className = 'sum-delta good'; cEl.textContent = cccDiff.toFixed(0) + ' days faster (was ' + Math.round(cccBase) + 'd)';
+    } else {
+      cEl.className = 'sum-delta bad'; cEl.textContent = Math.abs(cccDiff).toFixed(0) + ' days slower';
+    }
+
+    g('totalRelease').textContent = Math.abs(total) < 100 ? '$0' : fmtAbs(total);
+    var rn = g('releaseNote');
+    if (total > 100)       { rn.className = 'sum-delta good';    rn.textContent = 'Cash freed from operations'; }
+    else if (total < -100) { rn.className = 'sum-delta bad';     rn.textContent = 'Cash consumed'; }
+    else                   { rn.className = 'sum-delta neutral'; rn.textContent = 'Move the sliders'; }
+
+    var bars   = [dsoCash, dioCash, dpoCash, depCash, lagCash, marginCash, total];
+    var colors = bars.map(function(b, i) {
+      if (i === bars.length - 1) return total >= 0 ? '#185FA5' : '#E24B4A';
+      return b >= 0 ? '#1D9E75' : '#E24B4A';
+    });
+    waterfallChart.data.datasets[0].data            = bars;
+    waterfallChart.data.datasets[0].backgroundColor = colors;
+    waterfallChart.update('none');
+  }
+
+  function resetAll() {
+    g('dso').value = 47;       g('dsoTarget').value = 47;
+    g('dio').value = 18;       g('dioTarget').value = 18;
+    g('dpo').value = 14;       g('dpoTarget').value = 14;
+    g('invLag').value = 7;     g('invLagTarget').value = 7;
+    g('deposit').value = 0;    g('jobRev').value = 5000;   g('jobCount').value = 12;
+    g('monthRev').value = 80000; g('margin').value = 30;   g('marginTarget').value = 30;
+    update();
+  }
+
+  ['dso','dsoTarget','dio','dioTarget','dpo','dpoTarget',
+   'invLag','invLagTarget','deposit','jobRev','jobCount',
+   'monthRev','margin','marginTarget'].forEach(function(id) {
+    g(id).addEventListener('input', update);
+  });
+
+  update();
+</script>
+</body>
+</html>
